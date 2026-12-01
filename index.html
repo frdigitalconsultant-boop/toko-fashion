@@ -43,6 +43,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .sw[aria-pressed=true]{outline:3px solid var(--plum);outline-offset:2px}
 .addrow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:auto}
 .addrow button{background:var(--plum);color:#fff}
+.step{display:flex;align-items:center;gap:4px}
+.step button{width:42px;min-height:42px;padding:0;font-size:20px;background:var(--soft)!important;color:var(--ink)!important}
+.step b{min-width:26px;text-align:center}
 .bar{position:fixed;left:0;right:0;bottom:0;padding:12px max(5vw,16px);background:var(--plum);color:#fff;display:flex;justify-content:space-between;align-items:center;gap:12px;transform:translateY(110%);transition:transform .25s;z-index:4}
 .bar.on{transform:none}
 .bar button{background:var(--pink);color:var(--plum)}
@@ -171,6 +174,12 @@ const art = (p, c) => `<svg viewBox="0 0 100 100" aria-hidden="true">${SHAPES[p.
 
 function sel(p){ return pick[p.id] || (pick[p.id] = {ukuran: p.ukuran.length === 1 ? p.ukuran[0] : null, warna: 0}); }
 
+function inCart(p, s){ return s.ukuran ? cart.find(c => c.id===p.id && c.ukuran===s.ukuran && c.warna===p.warna[s.warna][0]) : null; }
+function stepper(p, s){
+  const c = inCart(p, s);
+  return c ? `<div class="step"><button type="button" data-q="${p.id}" data-d="-1" aria-label="Kurangi">−</button><b>${c.qty}</b><button type="button" data-q="${p.id}" data-d="1" aria-label="Tambah">+</button></div>`
+           : `<button type="button" data-add="${p.id}">+ Keranjang</button>`;
+}
 function renderCats(){
   const ks = ["Semua", ...new Set(CONFIG.produk.map(p => p.kat))];
   $("cats").innerHTML = ks.map(k => `<button type="button" data-k="${esc(k)}" aria-pressed="${k===kat}">${esc(k)}</button>`).join("");
@@ -186,7 +195,7 @@ function renderGrid(){
           `<button type="button" class="sw" style="background:${w[1]}" data-p="${p.id}" data-w="${i}" aria-pressed="${i===s.warna}" aria-label="${esc(w[0])}"></button>`).join("")}</div></div>
         <div><div class="lbl">Ukuran</div><div class="chips">${p.ukuran.map(u =>
           `<button type="button" data-p="${p.id}" data-u="${esc(u)}" aria-pressed="${u===s.ukuran}">${esc(u)}</button>`).join("")}</div></div>
-        <div class="addrow"><span class="price">${rp(p.harga)}</span><button type="button" data-add="${p.id}">+ Keranjang</button></div>
+        <div class="addrow"><span class="price">${rp(p.harga)}</span>${stepper(p, s)}</div>
       </div></article>`;
   }).join("");
 }
@@ -197,6 +206,7 @@ function renderBar(){
   const q = cart.reduce((a,c) => a + c.qty, 0);
   $("barQty").textContent = q + " item"; $("barTot").textContent = rp(subtotal());
   $("bar").classList.toggle("on", q > 0);
+  renderGrid();
 }
 function toast(t){ const el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 1400); }
 
@@ -205,6 +215,11 @@ $("grid").addEventListener("click", e => {
   const b = e.target.closest("button"); if(!b) return;
   if(b.dataset.w){ sel(P(b.dataset.p)).warna = +b.dataset.w; return renderGrid(); }
   if(b.dataset.u){ sel(P(b.dataset.p)).ukuran = b.dataset.u; return renderGrid(); }
+  if(b.dataset.q){
+    const p = P(b.dataset.q), c = inCart(p, sel(p));
+    if(c){ c.qty += +b.dataset.d; if(c.qty < 1) cart.splice(cart.indexOf(c), 1); }
+    renderBar(); return;
+  }
   if(b.dataset.add){
     const p = P(b.dataset.add), s = sel(p);
     if(!s.ukuran){ toast("Pilih ukuran dulu ya"); return; }
@@ -254,7 +269,7 @@ $("form").addEventListener("input", update);
 $("form").addEventListener("change", update);
 $("form").addEventListener("submit", e => e.preventDefault());
 
-renderCats(); renderGrid(); renderBar();
+renderCats(); renderBar();
 }
 </script>
 </body>
